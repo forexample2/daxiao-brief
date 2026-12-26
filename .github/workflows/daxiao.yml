@@ -1,0 +1,47 @@
+name: 📺 李大霄视频解读
+
+on:
+  schedule:
+    - cron: "23 0,3,6,9,12,15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  models: read
+
+concurrency:
+  group: daxiao
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Cache whisper model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-small
+      - name: Install deps
+        run: pip install -q -r requirements.txt
+      - name: Fetch & interpret new videos
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python scripts/run.py
+      - name: Commit if changed
+        run: |
+          git config user.name "forexample2"
+          git config user.email "forexample2@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "📺 李大霄解读更新 $(TZ=Asia/Shanghai date +%F)"
+            git push
+          fi
